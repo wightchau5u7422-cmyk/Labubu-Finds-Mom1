@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <title>Labubu Finds Mom | TikTok Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { 
+            width: 100%; height: 100%; 
+            overflow: hidden; 
+            background: #000; 
+        }
+        
+        #game {
+            width: 100vw;
+            height: 100vh;
+            max-width: calc(100vh * 9 / 16); /* TikTok 9:16 竖屏 */
+            margin: 0 auto; /* 居中显示 */
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 背景容器（核心修复：解决错乱） */
+        #bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            background-image: url('https://img.freepik.com/free-photo/dense-green-forest-with-sun-rays_181624-5879.jpg');
+            background-size: cover;      /* 全屏覆盖，不拉伸 */
+            background-position: center; /* 居中显示 */
+            background-repeat: no-repeat;/* 禁止重复 */
+            opacity: 0.95;
+            z-index: 1;
+        }
+
+        /* 角色 */
+        .player {
+            width: 54px;
+            height: 54px;
+            background: #FF94C4;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 100px;
+            left: 25%;
+            transform: translateX(-50%);
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(255,148,196,0.6);
+            transition: left 0.1s ease;
+        }
+        .player::before {
+            content: "🐰";
+            position: absolute;
+            width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 34px;
+        }
+
+        /* 地板 */
+        .floor {
+            width: 100%; height: 60px;
+            background: rgba(100, 150, 80, 0.6);
+            position: absolute; bottom: 0;
+            z-index: 2;
+        }
+
+        /* 通道线 */
+        .lane {
+            position: absolute;
+            top: 0; bottom: 60px;
+            width: 2px;
+            background: rgba(255,255,255,0.7);
+            left: 50%;
+            z-index: 2;
+        }
+
+        /* 障碍物 */
+        .obstacle {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            position: absolute;
+            top: -50px;
+            z-index: 5;
+            font-size: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: float 1.2s infinite ease-in-out;
+            text-shadow: 0 3px 6px rgba(0,0,0,0.4);
+        }
+        @keyframes float {
+            0% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-4px); }
+            100% { transform: translateX(-50%) translateY(0); }
+        }
+
+        /* 分数面板 */
+        .ui {
+            position: absolute;
+            top: 30px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.9);
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+            z-index: 999;
+            white-space: nowrap;
+        }
+
+        /* 控制按钮 */
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            z-index: 9999;
+            padding: 0 20px;
+        }
+        .btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(255,255,255,0.9);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px;
+            font-weight: bold;
+            color: #444;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 弹窗样式 */
+        .popup {
+            position: absolute;
+            width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center; justify-content: center;
+            font-size: 26px;
+            color: #ff5c8d;
+            text-align: center;
+            line-height: 1.7;
+            z-index: 99999;
+        }
+        .popup button {
+            margin-top: 20px;
+            padding: 14px 32px;
+            background: #ff94c4;
+            color: white;
+            border-radius: 50px;
+            font-size: 18px;
+            border: none;
+            cursor: pointer;
+        }
+        #welcome { display: flex; }
+        #levelComplete, #ending { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game">
+    <div id="bg"></div>
+    <div class="lane"></div>
+    <div class="ui">Level: <span id="level">1</span> | Score: <span id="score">0</span></div>
+    <div class="player" id="player"></div>
+    <div class="floor"></div>
+
+    <div class="controls">
+        <div class="btn" id="leftBtn">LEFT</div>
+        <div class="btn" id="rightBtn">RIGHT</div>
+    </div>
+
+    <!-- 欢迎弹窗 -->
+    <div class="popup" id="welcome">
+        🐰 Labubu Finds Mom<br>
+        Help Labubu go home!
+        <button id="startBtn">START GAME</button>
+    </div>
+
+    <!-- 通关弹窗 -->
+    <div class="popup" id="levelComplete">
+        🎉 Level Complete!<br>
+        Ready for next adventure?
+        <button id="nextBtn">NEXT LEVEL</button>
+    </div>
+
+    <!-- 胜利弹窗 -->
+    <div class="popup" id="ending">
+        🎉 You Win!<br>
+        Labubu Found Mom!
+    </div>
+</div>
+
+<script>
+    // 核心变量
+    const game = document.getElementById('game');
+    const player = document.getElementById('player');
+    const scoreEl = document.getElementById('score');
+    const levelEl = document.getElementById('level');
+    const welcome = document.getElementById('welcome');
+    const levelComplete = document.getElementById('levelComplete');
+    const ending = document.getElementById('ending');
+    
+    let score = 0;
+    let level = 1;
+    let speed = 5;
+    let gameRunning = false;
+    let spawnTimer = null;
+    const scorePerLevel = 15;
+    const animals = ["🐿️","🐦","🦔","🦊","🐇"];
+    const bgImages = [
+        'https://img.freepik.com/free-photo/dense-green-forest-with-sun-rays_181624-5879.jpg', // 森林
+        'https://img.freepik.com/free-photo/snowy-mountain-landscape_181624-3445.jpg', // 雪山
+        'https://img.freepik.com/free-photo/desert-dunes-at-sunset_181624-2502.jpg' // 沙漠
+    ];
+
+    // 角色移动
+    document.getElementById('leftBtn').addEventListener('click', () => {
+        if (gameRunning) player.style.left = '25%';
+    });
+    document.getElementById('rightBtn').addEventListener('click', () => {
+        if (gameRunning) player.style.left = '75%';
+    });
+
+    // 生成障碍物（优化间隔）
+    function spawnObstacle() {
+        if (!gameRunning) return;
+
+        const obstacle = document.createElement('div');
+        obstacle.className = 'obstacle';
+        obstacle.innerText = animals[Math.floor(Math.random() * animals.length)];
+        obstacle.style.left = Math.random() > 0.5 ? '25%' : '75%';
+        game.appendChild(obstacle);
+
+        // 下落逻辑
+        let top = -50;
+        const fallInterval = setInterval(() => {
+            if (!gameRunning) {
+                clearInterval(fallInterval);
+                obstacle.remove();
+                return;
+            }
+
+            top += speed;
+            obstacle.style.top = `${top}px`;
+
+            // 碰撞检测
+            const pRect = player.getBoundingClientRect();
+            const oRect = obstacle.getBoundingClientRect();
+            if (
+                pRect.left < oRect.right &&
+                pRect.right > oRect.left &&
+                pRect.top < oRect.bottom &&
+                pRect.bottom > oRect.top
+            ) {
+                gameOver();
+                clearInterval(fallInterval);
+                obstacle.remove();
+                return;
+            }
+
+            // 成功躲避
+            if (top > game.clientHeight) {
+                clearInterval(fallInterval);
+                obstacle.remove();
+                updateScore();
+            }
+        }, 20);
+    }
+
+    // 更新分数
+    function updateScore() {
+        score++;
+        scoreEl.innerText = score;
+
+        // 通关判断
+        if (score >= scorePerLevel) {
+            stopGame();
+            if (level >= 3) {
+                ending.style.display = 'flex';
+            } else {
+                levelComplete.style.display = 'flex';
+            }
+        }
+    }
+
+    // 开始游戏（核心优化：调整障碍物生成间隔）
+    function startGame() {
+        welcome.style.display = 'none';
+        levelComplete.style.display = 'none';
+        ending.style.display = 'none';
+        
+        score = 0;
+        gameRunning = true;
+        scoreEl.innerText = score;
+        
+        // 清空残留障碍物
+        document.querySelectorAll('.obstacle').forEach(obs => obs.remove());
+        
+        // 调整生成间隔：1200ms 基础 + 随机化，避免机械重复
+        clearInterval(spawnTimer);
+        spawnTimer = setInterval(() => {
+            if (gameRunning) {
+                const randomDelay = Math.random() * 400 + 1000; // 1000-1400ms 随机间隔
+                setTimeout(spawnObstacle, randomDelay);
+            }
+        }, 1200);
+        
+        // 立即生成第一个障碍物
+        setTimeout(spawnObstacle, 500);
+    }
+
+    // 停止游戏
+    function stopGame() {
+        gameRunning = false;
+        clearInterval(spawnTimer);
+        // 清空所有障碍物
+        document.querySelectorAll('.obstacle').forEach(obs => obs.remove());
+    }
+
+    // 游戏结束
+    function gameOver() {
+        stopGame();
+        ending.style.display = 'flex';
+    }
+
+    // 下一关（背景切换修复）
+    function nextLevel() {
+        level++;
+        speed += 0.5; // 速度增幅平缓，难度更适中
+        levelEl.innerText = level;
+        
+        // 切换背景（确保路径正确、样式生效）
+        const bg = document.getElementById('bg');
+        bg.style.backgroundImage = `url('${bgImages[Math.min(level-1, 2)]}')`;
+        bg.style.backgroundSize = 'cover';
+        bg.style.backgroundPosition = 'center';
+        bg.style.backgroundRepeat = 'no-repeat';
+        
+        startGame();
+    }
+
+    // 绑定按钮事件
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('nextBtn').addEventListener('click', nextLevel);
+</script>
+</body>
+</html>
